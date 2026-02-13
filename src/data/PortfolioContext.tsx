@@ -39,6 +39,8 @@ interface PortfolioContextType {
   videoUrl: string;
   resumeUrl: string;
   resumeDownloadUrl: string;
+  heroPhoto: string;
+  heroDescription: string;
   showVideo: boolean;
   categories: { key: string; label: string }[];
   addProject: (project: Project) => void;
@@ -58,9 +60,12 @@ interface PortfolioContextType {
   updateAboutMe: (data: AboutMeType) => void;
   updateVideoUrl: (url: string) => void;
   updateResumeLinks: (url: string, downloadUrl: string) => void; // Kept original resume link update
+  updateHeroSection: (photo: string, description: string) => void;
+  resetSettingsToDefault: () => Promise<void>;
   setShowVideo: (show: boolean) => void;
   addCategory: (category: { key: string; label: string }) => void;
   accentColor: string;
+  effectiveAccentColor: string;
   setAccentColor: (color: string) => void;
   currentAccentHex: () => string;
 }
@@ -86,9 +91,12 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [videoUrl, setVideoUrl] = useState(personalDetails.videoIntroUrl);
   const [resumeUrl, setResumeUrl] = useState(personalDetails.resumePath);
   const [resumeDownloadUrl, setResumeDownloadUrl] = useState("");
+  const [heroPhoto, setHeroPhoto] = useState(personalDetails.heroPhoto);
+  const [heroDescription, setHeroDescription] = useState(personalDetails.heroDescription);
   const [categories, setCategories] = useState<{ key: string; label: string }[]>(Array.from(skillCategories));
   const [showVideo, setShowVideo] = useState(true);
   const [accentColor, setAccentColor] = useState("17 100% 55%");
+  const [effectiveAccentColor, setEffectiveAccentColor] = useState("17 100% 55%");
 
   useEffect(() => {
     console.log('[Firebase] Initializing Firebase listeners...');
@@ -103,26 +111,31 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (data.videoUrl) setVideoUrl(data.videoUrl);
         if (data.resumeUrl) setResumeUrl(data.resumeUrl);
         if (data.resumeDownloadUrl) setResumeDownloadUrl(data.resumeDownloadUrl);
+        if (data.heroPhoto !== undefined) setHeroPhoto(data.heroPhoto);
+        if (data.heroDescription !== undefined) setHeroDescription(data.heroDescription);
         if (data.accentColor) {
           setAccentColor(data.accentColor);
-          document.documentElement.style.setProperty('--primary', data.accentColor);
+          applyAccentColor(data.accentColor);
         }
         if (data.showVideo !== undefined) setShowVideo(data.showVideo);
-      } else {
-        // Initialize if not exists
-        console.log('[Firebase] Settings doc not found, creating initial settings...');
-        setDoc(settingsDoc, {
-          videoUrl: personalDetails.videoIntroUrl,
-          resumeUrl: personalDetails.resumePath,
-          resumeDownloadUrl: "",
-          accentColor: "17 100% 55%",
-          showVideo: true
-        }).then(() => console.log('[Firebase] Settings initialized'))
-          .catch(err => console.error('[Firebase] Error initializing settings:', err));
       }
     }, (error) => {
       console.error('[Firebase] Settings snapshot error:', error);
     });
+
+    // Theme observer for real-time accent recalculation
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.attributeName === 'class') {
+          const currentStoredColor = localStorage.getItem('portfolio-accent-choice');
+          if (currentStoredColor) {
+            applyAccentColor(currentStoredColor);
+          }
+        }
+      });
+    });
+
+    observer.observe(document.documentElement, { attributes: true });
 
     // 2. Sync Projects
     const unsubProjects = onSnapshot(collection(db, "projects"), (snapshot) => {
@@ -278,6 +291,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubEducation();
       unsubAbout();
       unsubCategories();
+      observer.disconnect();
     };
   }, []);
 
@@ -463,9 +477,66 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     await updateDoc(doc(db, "settings", "global"), { videoUrl: finalUrl });
   };
 
-  const updateResumeLinks = async (url: string, downloadUrl: string) => {
+  const applyAccentColor = (color: string) => {
+    const isDark = document.documentElement.classList.contains('dark');
+    const isBlack = color === '0 0% 0%';
+    
+    // Resolve effective accent color: Force white in dark mode if choice is black
+    const effectiveColor = (isDark && isBlack) ? '0 0% 100%' : color;
+    
+    // Calculate contrast-safe foreground color
+    // If effective color is black or very dark, foreground should be white
+    // If effective color is white or very light, foreground should be dark (0 0% 9%)
+    // "0 0% 0%" is black, "0 0% 100%" is white
+    const isLightEffective = effectiveColor === "0 0% 100%" || (effectiveColor.includes("%") && parseInt(effectiveColor.split(" ").pop() || "50") > 70);
+    const foregroundColor = isLightEffective ? "0 0% 9%" : "0 0% 98%";
+    
+    // Calculate a VIBRANT secondary variant for multi-color gradients
+    const colorParts = effectiveColor.split(' ');
+    const h = parseInt(colorParts[0]);
+    const s = parseInt(colorParts[1].replace('%', ''));
+    const l = parseInt(colorParts[2].replace('%', ''));
+    
+    // Multi-color logic: Shift hue by ~30-40 degrees for an analogous vibrant look
+    // For Black choice/White effective, we'll gradient towards a subtle cyan/blue for that "pro" tech look
+    const isWhite = effectiveColor === "0 0% 100%";
+    const variantH = isWhite ? 200 : (h + 35) % 360; 
+    const variantS = isWhite ? 100 : s;
+    const variantL = isWhite ? 80 : (l > 50 ? l - 15 : l + 15);
+    
+    const variantColor = `${variantH} ${variantS}% ${variantL}%`;
+    
+    setAccentColor(color);
+    setEffectiveAccentColor(effectiveColor);
+    localStorage.setItem('portfolio-accent-choice', color);
+    
+    document.documentElement.style.setProperty('--primary', effectiveColor);
+    document.documentElement.style.setProperty('--primary-foreground', foregroundColor);
+    document.documentElement.style.setProperty('--primary-variant', variantColor);
+  };
+
+  const updateHeroSection = async (photo: string, description: string) => {
     await updateDoc(doc(db, "settings", "global"), { 
-      resumeUrl: url, 
+      heroPhoto: photo,
+      heroDescription: description 
+    });
+  };
+
+  const resetSettingsToDefault = async () => {
+    await setDoc(doc(db, "settings", "global"), {
+      videoUrl: personalDetails.videoIntroUrl,
+      resumeUrl: personalDetails.resumePath,
+      resumeDownloadUrl: "",
+      heroPhoto: personalDetails.heroPhoto,
+      heroDescription: personalDetails.heroDescription,
+      accentColor: "17 100% 55%",
+      showVideo: true
+    });
+  };
+
+  const updateResumeLinks = async (viewUrl: string, downloadUrl: string) => {
+    await updateDoc(doc(db, "settings", "global"), { 
+      resumeUrl: viewUrl, 
       resumeDownloadUrl: downloadUrl 
     });
   };
@@ -476,6 +547,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateAccentColor = async (color: string) => {
     await updateDoc(doc(db, "settings", "global"), { accentColor: color });
+    applyAccentColor(color);
   };
 
   const updateShowVideo = async (show: boolean) => {
@@ -495,6 +567,8 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       resumeDownloadUrl,
       showVideo, 
       categories,
+      heroPhoto,
+      heroDescription,
       addProject, 
       deleteProject, 
       updateProject,
@@ -512,9 +586,12 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       updateAboutMe,
       updateVideoUrl,
       updateResumeLinks,
+      updateHeroSection,
+      resetSettingsToDefault,
       setShowVideo: updateShowVideo,
       addCategory,
       accentColor,
+      effectiveAccentColor,
       setAccentColor: updateAccentColor,
       currentAccentHex: () => accentColors.find(c => c.value === accentColor)?.hex || "ff5722"
     }}>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, X, Settings2, Trash2, Pencil, LayoutGrid, BrainCircuit, Type, Link as LinkIcon, Image as ImageIcon, Video, AlertCircle } from "lucide-react";
+import { Plus, X, Settings2, Trash2, Pencil, LayoutGrid, BrainCircuit, Type, Link as LinkIcon, Image as ImageIcon, Video, AlertCircle, Sparkles, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,6 +33,10 @@ const AdminPanel = () => {
     resumeUrl,
     resumeDownloadUrl,
     updateResumeLinks,
+    heroPhoto,
+    heroDescription,
+    updateHeroSection,
+    resetSettingsToDefault,
     showVideo,
     setShowVideo,
     categories,
@@ -125,6 +129,8 @@ const AdminPanel = () => {
   const [newVideoUrl, setNewVideoUrl] = React.useState(videoUrl);
   const [newResumeUrl, setNewResumeUrl] = React.useState(resumeUrl);
   const [newResumeDownloadUrl, setNewResumeDownloadUrl] = React.useState(resumeDownloadUrl);
+  const [newHeroPhoto, setNewHeroPhoto] = React.useState(heroPhoto);
+  const [newHeroDescription, setNewHeroDescription] = React.useState(heroDescription);
 
   // Experience Form State
   const [experienceForm, setExperienceForm] = React.useState({
@@ -376,7 +382,19 @@ const AdminPanel = () => {
     e.preventDefault();
     updateVideoUrl(newVideoUrl);
     updateResumeLinks(newResumeUrl, newResumeDownloadUrl);
-    toast.success("Profile settings updated!");
+    updateHeroSection(newHeroPhoto, newHeroDescription);
+    toast.success("All settings updated successfully!");
+  };
+
+  const handleResetSettings = async () => {
+    if (confirm("Are you sure you want to reset all settings (Hero, Video, Resume, Theme) to defaults? This cannot be undone.")) {
+      try {
+        await resetSettingsToDefault();
+        toast.success("Settings reset to defaults!");
+      } catch (error) {
+        toast.error("Failed to reset settings.");
+      }
+    }
   };
 
   const handleAddAchievement = (e: React.FormEvent) => {
@@ -1123,8 +1141,55 @@ const AdminPanel = () => {
                         </p>
                       </div>
 
+                      <div className="space-y-4 pt-6 border-t border-white/5">
+                        <h4 className="text-[10px] uppercase font-black text-primary tracking-widest">Hero Section & Profile</h4>
+                        
+                        <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 space-y-3">
+                          <div className="flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                              <Sparkles className="w-4 h-4 text-primary" />
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-[11px] font-bold text-primary">Pro Tip for a Premium Profile Photo</p>
+                              <p className="text-[9px] text-muted-foreground leading-relaxed">
+                                To get that modern "cut-out" look: Remove background at <b>remove.bg</b>, upload to <b>postimages.org</b>, and use the <b>Direct Link</b> ending in .png.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Profile Photo URL (.png recommended)</label>
+                          <Input 
+                            placeholder="Direct image link (e.g. https://i.postimg.cc/xxx.png)" 
+                            value={newHeroPhoto} 
+                            onChange={e => setNewHeroPhoto(e.target.value)}
+                            className="bg-secondary/30 rounded-xl"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] uppercase font-bold text-muted-foreground ml-1">Hero Description</label>
+                          <Textarea 
+                            placeholder="Briefly describe what you do..." 
+                            value={newHeroDescription} 
+                            onChange={e => setNewHeroDescription(e.target.value)}
+                            className="bg-secondary/30 rounded-xl min-h-[80px] text-xs resize-none"
+                          />
+                        </div>
+                      </div>
+
                       <Button type="submit" className="w-full rounded-xl bg-primary hover:bg-primary/90 font-bold h-10 shadow-lg shadow-primary/20">
                         <Settings2 className="w-4 h-4 mr-2" /> Update All Settings
+                      </Button>
+
+                      <Button 
+                        type="button"
+                        onClick={handleResetSettings}
+                        variant="ghost" 
+                        className="w-full rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5 font-bold h-10 border border-dashed border-white/5"
+                      >
+                        <RotateCcw className="w-4 h-4 mr-2" /> Reset to Defaults
                       </Button>
                     </form>
 

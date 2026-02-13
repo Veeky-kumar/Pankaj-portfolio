@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { usePortfolio } from '@/data/PortfolioContext';
 
 interface Particle {
   x: number;
@@ -11,7 +12,7 @@ interface Particle {
   baseY: number;
   density: number;
   opacity: number;
-  hue: number;
+  hslBase: string;
 }
 
 const ParticleField: React.FC = () => {
@@ -19,6 +20,17 @@ const ParticleField: React.FC = () => {
   const mouseRef = useRef({ x: 0, y: 0, active: false });
   const particlesRef = useRef<Particle[]>([]);
   const animationFrameRef = useRef<number>();
+  const { effectiveAccentColor } = usePortfolio();
+
+  // Parse HSL from "H S% L%" string
+  const getHslValues = (hslStr: string) => {
+    const parts = hslStr.split(' ');
+    return {
+      h: parts[0] || '17',
+      s: parts[1] || '100%',
+      l: parts[2] || '55%'
+    };
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -29,6 +41,8 @@ const ParticleField: React.FC = () => {
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
 
+    const { h, s, l } = getHslValues(effectiveAccentColor);
+
     const init = () => {
       const particleCount = Math.min(Math.floor((width * height) / 8000), 200);
       particlesRef.current = [];
@@ -37,7 +51,6 @@ const ParticleField: React.FC = () => {
         const x = Math.random() * width;
         const y = Math.random() * height;
         const size = Math.random() * 2 + 0.5;
-        const hue = Math.random() * 60 + 280; // Purple to pink range (280-340)
         
         particlesRef.current.push({
           x,
@@ -45,12 +58,12 @@ const ParticleField: React.FC = () => {
           vx: (Math.random() - 0.5) * 0.2,
           vy: (Math.random() - 0.5) * 0.2,
           size,
-          color: `hsla(${hue}, 70%, 50%, `,
+          color: `hsla(${h}, ${s}, ${l}, `,
+          hslBase: `${h}, ${s}, ${l}`,
           baseX: x,
           baseY: y,
           density: (Math.random() * 20) + 1,
           opacity: Math.random() * 0.4 + 0.3,
-          hue
         });
       }
     };
@@ -59,6 +72,7 @@ const ParticleField: React.FC = () => {
       ctx.clearRect(0, 0, width, height);
       
       const isMobile = width < 768;
+      const isDark = document.documentElement.classList.contains('dark');
       const mouse = mouseRef.current;
 
       particlesRef.current.forEach(p => {
@@ -74,12 +88,9 @@ const ParticleField: React.FC = () => {
           const forceDirectionX = dx / distance;
           const forceDirectionY = dy / distance;
           
-          // Smooth attraction force
           const maxDistance = 250;
           if (distance < maxDistance) {
             const force = (maxDistance - distance) / maxDistance;
-            
-            // Orbiting effect: add perpendicular force
             const orbitMultiplier = 0.5;
             const orbitX = -forceDirectionY * orbitMultiplier * force;
             const orbitY = forceDirectionX * orbitMultiplier * force;
@@ -89,16 +100,12 @@ const ParticleField: React.FC = () => {
           }
         }
 
-        // Apply friction to velocities for stability
         p.vx *= 0.98;
         p.vy *= 0.98;
 
-        // Wall bounce
         if (p.x < 0 || p.x > width) p.vx *= -1;
         if (p.y < 0 || p.y > height) p.vy *= -1;
 
-        // Avoid text area (approx center-left)
-        // We reduce opacity instead of pushing them away for a cleaner look
         let finalOpacity = p.opacity;
         const textRegionX = width * 0.3;
         const textRegionY = height * 0.5;
@@ -107,19 +114,18 @@ const ParticleField: React.FC = () => {
           finalOpacity *= (distToText / 300) * 0.5;
         }
 
-        // Draw
+        // Use the latest effective accent color from context
+        const { h: currentH, s: currentS, l: currentL } = getHslValues(effectiveAccentColor);
+
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = `${p.color}${finalOpacity})`;
+        ctx.fillStyle = `hsla(${currentH}, ${currentS}, ${currentL}, ${finalOpacity})`;
         
-        const isDark = document.documentElement.classList.contains('dark');
-        
-        // Soft glow effect
         if (p.size > 1.2) {
           ctx.shadowBlur = isDark ? 10 : 4;
           ctx.shadowColor = isDark 
-            ? `hsla(${p.hue}, 70%, 60%, 0.3)`
-            : `hsla(${p.hue}, 70%, 40%, 0.2)`;
+            ? `hsla(${currentH}, ${currentS}, ${currentL}, 0.3)`
+            : `hsla(${currentH}, ${currentS}, ${currentL}, 0.2)`;
         } else {
           ctx.shadowBlur = 0;
         }
@@ -159,7 +165,7 @@ const ParticleField: React.FC = () => {
       window.removeEventListener('resize', handleResize);
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
-  }, []);
+  }, [effectiveAccentColor]); // Re-init if accent changes
 
   return (
     <canvas

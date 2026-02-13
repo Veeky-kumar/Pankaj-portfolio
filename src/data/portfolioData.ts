@@ -59,7 +59,9 @@ export const personalDetails = {
   leetcode: "https://leetcode.com/pankaj-2", 
   resumePath: "https://drive.google.com/file/d/1R6iL-p2Cfk5YP9jMVNQW89bbRRLYUNiK/view?usp=sharing",
   videoIntroUrl: "", 
-  phone: "+91-9636588477"
+  phone: "+91-9636588477",
+  heroPhoto: "", // Leave empty to use local placeholder initially
+  heroDescription: "Building secure Multi-Cloud Infrastructure and IAM Workflows. Reducing manual operations through Terraform and PowerShell automation."
 };
 
 // Skill categories for display

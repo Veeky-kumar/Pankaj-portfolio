@@ -12,7 +12,7 @@ import ParticleField from "./ParticleField";
 const HeroSection = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll();
-  const { resumeUrl, resumeDownloadUrl } = usePortfolio();
+  const { resumeUrl, resumeDownloadUrl, heroPhoto, heroDescription } = usePortfolio();
   
   const yScroll = useTransform(scrollY, [0, 500], [0, 200]);
   const opacityScroll = useTransform(scrollY, [0, 300], [1, 0]);
@@ -46,15 +46,15 @@ const HeroSection = () => {
       {/* Interactive Particle Field Background */}
       <ParticleField />
       
-      {/* Background Gradients for the New Theme */}
+      {/* Background Gradients for the New Theme - Now Accent Aware */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-[20%] -left-[10%] w-[60%] h-[70%] bg-purple-500/10 dark:bg-purple-500/20 rounded-full blur-[120px]" />
-        <div className="absolute -bottom-[20%] -right-[10%] w-[60%] h-[70%] bg-pink-500/10 dark:bg-pink-500/20 rounded-full blur-[120px]" />
+        <div className="absolute -top-[20%] -left-[10%] w-[60%] h-[70%] bg-primary/10 dark:bg-primary/20 rounded-full blur-[120px]" />
+        <div className="absolute -bottom-[20%] -right-[10%] w-[60%] h-[70%] bg-primary/5 dark:bg-primary/10 rounded-full blur-[120px]" />
         
         <div 
           className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05]" 
           style={{ 
-            backgroundImage: `radial-gradient(circle at 2px 2px, rgba(147, 51, 234, 0.4) 1px, transparent 0)`,
+            backgroundImage: `radial-gradient(circle at 2px 2px, hsl(var(--primary) / 0.4) 1px, transparent 0)`,
             backgroundSize: '40px 40px' 
           }} 
         />
@@ -110,8 +110,7 @@ const HeroSection = () => {
               transition={{ duration: 0.5, delay: 0.3 }}
               className="text-lg text-muted-foreground max-w-lg leading-relaxed font-light"
             >
-              Building secure <span className="text-foreground font-medium">Multi-Cloud Infrastructure</span> and <span className="text-foreground font-medium">IAM Workflows</span>. 
-              Reducing manual operations through <span className="text-foreground font-medium">Terraform</span> and <span className="text-foreground font-medium">PowerShell</span> automation.
+              {heroDescription}
             </motion.p>
 
             <motion.div
@@ -196,7 +195,7 @@ const HeroSection = () => {
               {/* Profile Image Container */}
               <div className="absolute inset-[5%] rounded-full overflow-hidden bg-secondary/30 backdrop-blur-sm border border-black/5 shadow-2xl z-20">
                 <img
-                  src={profilePhoto} // Placeholder, user will need to update this
+                  src={heroPhoto || profilePhoto}
                   alt={personalDetails.name}
                   className="w-full h-full object-cover object-top grayscale-0 transition-all duration-700 hover:scale-110"
                 />
